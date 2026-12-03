@@ -1,0 +1,28 @@
+# Build artifacts
+build/
+simulador
+*.o
+*.out
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Keep generated benchmark logs only when explicitly committed
+!logs/
+!logs/*.log
+!logs/*.csv
+!docs/artigo/*.pdf
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+*~
