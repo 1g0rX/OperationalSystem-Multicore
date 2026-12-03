@@ -1,0 +1,17 @@
+// @priority 3
+// @burst 17
+// Job 03: Laco regressivo curto (baseline Pratica 0, contador = 3)
+100A // 0x00: LOAD  R0, [0x0A] (0)
+110B // 0x01: LOAD  R1, [0x0B] (1)
+130C // 0x02: LOAD  R3, [0x0C] (3)
+7308 // 0x03: BEQ   R3, R0, 0x08
+4331 // 0x04: SUB   R3, R3, R1
+330C // 0x05: STORE R3, [0x0C]
+8003 // 0x06: JUMP  0x003
+330C // 0x07: STORE R3, [0x0C]
+F000 // 0x08: HALT
+
+.data
+0A 0000
+0B 0001
+0C 0003

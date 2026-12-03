@@ -1,0 +1,28 @@
+// @priority 6
+// @burst 60
+// Job 07: Acesso sequencial a 6 blocos distintos de memoria (0x20..0x70)
+1010 // 0x00: LOAD  R0, [0x10] (0)
+1111 // 0x01: LOAD  R1, [0x11] (1)
+1312 // 0x02: LOAD  R3, [0x12] (5)
+730D // 0x03: BEQ   R3, R0, 0x0D (HALT)
+1420 // 0x04: LOAD  R4, [0x20] (Bloco +2)
+1530 // 0x05: LOAD  R5, [0x30] (Bloco +3)
+1640 // 0x06: LOAD  R6, [0x40] (Bloco +4)
+1750 // 0x07: LOAD  R7, [0x50] (Bloco +5)
+1460 // 0x08: LOAD  R4, [0x60] (Bloco +6)
+1570 // 0x09: LOAD  R5, [0x70] (Bloco +7)
+2245 // 0x0A: ADD   R2, R4, R5
+4331 // 0x0B: SUB   R3, R3, R1
+8003 // 0x0C: JUMP  0x003
+F000 // 0x0D: HALT
+
+.data
+10 0000
+11 0001
+12 0005
+20 000A
+30 0014
+40 001E
+50 0028
+60 0032
+70 003C

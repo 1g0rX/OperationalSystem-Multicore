@@ -1,0 +1,60 @@
+================================================================================
+  SIMULADOR DE ARQUITETURA MULTICORE RISC 16-BITS - RELATORIO DE SIMULACAO
+================================================================================
+Configuracao:
+  Nucleos (n)            : 1
+  Escalonamento          : FCFS (NON_PREEMPTIVE)
+  Quantum                : 6 instrucoes
+  Memoria (Tanenbaum)    : 16 bits (12b bloco + 4b offset = 16 palavras/bloco)
+  RAM Fisica Unificada   : 32 quadros (512 palavras)
+  Politica Substituicao  : LRU
+  Processos no Lote      : 12 (admissao travada em t=0)
+--------------------------------------------------------------------------------
+Metricas Globais:
+  Makespan (ciclos)      : 2532
+  Instrucoes Executadas  : 660
+  Trocas de Contexto     : 0
+  Tempo Medio de Espera  : 844.83 ciclos
+  Tempo Medio de Retorno : 1055.83 ciclos
+  Tempo Medio de Resposta: 844.83 ciclos
+  Utilizacao Media CPU   : 26.07 %
+  Throughput Global      : 4.7393 jobs / 1000 ciclos (0.2607 IPC)
+--------------------------------------------------------------------------------
+Eficiencia por Nucleo:
+  Core 0 | Eficiencia:  26.07% | Busy:    660 | Idle:      0 | IOStall:   1850 | CtxSw:   22 | Inst:   660
+--------------------------------------------------------------------------------
+Metricas de Memoria (Modelo Tanenbaum):
+  Acessos Totais         : 869 (Leituras: 818, Escritas: 51)
+  Hits / Block Faults    : 832 / 37 (Hit Ratio: 95.74%)
+  Substituicoes (Evict)  : 0 (Write-backs dirty: 0)
+  Ciclos Totais Memoria  : 2719
+--------------------------------------------------------------------------------
+Detalhamento por Processo:
+  PID | Nome                      | Estado     | Prio | Burst | Espera | Retorno | Inst  | Faults | CtxSw
+    1 | job01_soma.txt            | TERMINATED |    4 |     5 |      0 |      55 |     5 |      1 |     0
+    2 | job02_vetor.txt           | TERMINATED |    5 |     6 |     55 |     113 |     6 |      1 |     0
+    3 | job03_loop.txt            | TERMINATED |    3 |    17 |    113 |     182 |    17 |      1 |     0
+    4 | job04_curto_alu.txt       | TERMINATED |    2 |     8 |    182 |     292 |     8 |      2 |     0
+    5 | job05_medio_loop.txt      | TERMINATED |    4 |    65 |    292 |     409 |    65 |      1 |     0
+    6 | job06_longo_loop.txt      | TERMINATED |    7 |   165 |    409 |     626 |   165 |      1 |     0
+    7 | job07_mem_sequencial.txt  | TERMINATED |    6 |    60 |    626 |    1083 |    55 |      8 |     0
+    8 | job08_mem_localidade.txt  | TERMINATED |    3 |    70 |   1083 |    1450 |    65 |      6 |     0
+    9 | job09_mem_thrash.txt      | TERMINATED |    8 |    50 |   1450 |    1897 |    45 |      8 |     0
+   10 | job10_prioridade_alta.txt | TERMINATED |    1 |    37 |   1897 |    1986 |    37 |      1 |     0
+   11 | job11_bitops_rapido.txt   | TERMINATED |    2 |     7 |   1986 |    2045 |     7 |      1 |     0
+   12 | job12_misto_intenso.txt   | TERMINATED |    6 |   180 |   2045 |    2532 |   185 |      6 |     0
+--------------------------------------------------------------------------------
+Contexto Final dos Registradores (PC, IR, R0..R7):
+  PID  1 (job01_soma.txt): PC=0x0205 IR=0xF000 R0=0x0005 R1=0x0007 R2=0x000C R3=0x0000 R4=0x0000 R5=0x0000 R6=0x0000 R7=0x0000
+  PID  2 (job02_vetor.txt): PC=0x0206 IR=0xF000 R0=0x0014 R1=0x0008 R2=0x000C R3=0x0000 R4=0x0000 R5=0x0000 R6=0x0000 R7=0x0000
+  PID  3 (job03_loop.txt): PC=0x0209 IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0000 R3=0x0000 R4=0x0000 R5=0x0000 R6=0x0000 R7=0x0000
+  PID  4 (job04_curto_alu.txt): PC=0x0208 IR=0xF000 R0=0x001A R1=0x000F R2=0x0029 R3=0x000F R4=0x001F R5=0x000F R6=0x0000 R7=0x0000
+  PID  5 (job05_medio_loop.txt): PC=0x0209 IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0000 R3=0x0000 R4=0x0078 R5=0x0000 R6=0x0000 R7=0x0000
+  PID  6 (job06_longo_loop.txt): PC=0x0209 IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0000 R3=0x0000 R4=0x0334 R5=0x0000 R6=0x0000 R7=0x0000
+  PID  7 (job07_mem_sequencial.txt): PC=0x020E IR=0xF000 R0=0x0000 R1=0x0001 R2=0x006E R3=0x0000 R4=0x0032 R5=0x003C R6=0x001E R7=0x0028
+  PID  8 (job08_mem_localidade.txt): PC=0x020E IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0013 R3=0x0000 R4=0x0003 R5=0x0010 R6=0x0020 R7=0x0030
+  PID  9 (job09_mem_thrash.txt): PC=0x020E IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0002 R3=0x0000 R4=0x0000 R5=0x0000 R6=0x0000 R7=0x0000
+  PID 10 (job10_prioridade_alta.txt): PC=0x0209 IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0024 R3=0x0000 R4=0x0000 R5=0x0000 R6=0x0000 R7=0x0000
+  PID 11 (job11_bitops_rapido.txt): PC=0x0207 IR=0xF000 R0=0x00F5 R1=0x003A R2=0x0030 R3=0x00FF R4=0x012F R5=0x0000 R6=0x0000 R7=0x0000
+  PID 12 (job12_misto_intenso.txt): PC=0x020D IR=0xF000 R0=0x0000 R1=0x0001 R2=0x0015 R3=0x0000 R4=0x0003 R5=0x0007 R6=0x000A R7=0x000B
+================================================================================

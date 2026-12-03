@@ -1,0 +1,15 @@
+// @priority 2
+// @burst 7
+// Job 11: Operacoes logicas rapidas no final do lote (evidencia ganho do SJN)
+100A // LOAD  R0, [0x0A]
+110B // LOAD  R1, [0x0B]
+5201 // AND   R2, R0, R1
+6301 // OR    R3, R0, R1
+2423 // ADD   R4, R2, R3
+340C // STORE R4, [0x0C]
+F000 // HALT
+
+.data
+0A 00F5
+0B 003A
+0C 0000

@@ -1,0 +1,16 @@
+// @priority 2
+// @burst 8
+// Job 04: Calculo rapido na ULA (ADD, SUB, OR, AND)
+1010 // LOAD  R0, [0x10]
+1111 // LOAD  R1, [0x11]
+2201 // ADD   R2, R0, R1
+4320 // SUB   R3, R2, R0
+6401 // OR    R4, R0, R1
+5541 // AND   R5, R4, R1
+3512 // STORE R5, [0x12]
+F000 // HALT
+
+.data
+10 001A
+11 000F
+12 0000

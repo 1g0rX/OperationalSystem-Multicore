@@ -1,0 +1,14 @@
+// @priority 5
+// @burst 6
+// Job 02: Operacoes aritmeticas e logicas (baseline Pratica 0)
+100D // LOAD  R0, [0x0D]
+110E // LOAD  R1, [0x0E]
+4201 // SUB   R2, R0, R1
+5301 // AND   R3, R0, R1
+320F // STORE R2, [0x0F]
+F000 // HALT
+
+.data
+0D 0014
+0E 0008
+0F 0000

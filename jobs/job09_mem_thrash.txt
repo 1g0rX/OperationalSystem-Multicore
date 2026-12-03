@@ -1,0 +1,28 @@
+// @priority 8
+// @burst 50
+// Job 09: Escrita intensiva em 6 blocos distintos (gera dirty blocks e write-backs)
+1010 // 0x00: LOAD  R0, [0x10] (0)
+1111 // 0x01: LOAD  R1, [0x11] (1)
+1312 // 0x02: LOAD  R3, [0x12] (4)
+730D // 0x03: BEQ   R3, R0, 0x0D (HALT)
+3320 // 0x04: STORE R3, [0x20] (Dirty Bloco +2)
+3330 // 0x05: STORE R3, [0x30] (Dirty Bloco +3)
+3340 // 0x06: STORE R3, [0x40] (Dirty Bloco +4)
+3350 // 0x07: STORE R3, [0x50] (Dirty Bloco +5)
+3360 // 0x08: STORE R3, [0x60] (Dirty Bloco +6)
+3370 // 0x09: STORE R3, [0x70] (Dirty Bloco +7)
+2231 // 0x0A: ADD   R2, R3, R1
+4331 // 0x0B: SUB   R3, R3, R1
+8003 // 0x0C: JUMP  0x003
+F000 // 0x0D: HALT
+
+.data
+10 0000
+11 0001
+12 0004
+20 0000
+30 0000
+40 0000
+50 0000
+60 0000
+70 0000
