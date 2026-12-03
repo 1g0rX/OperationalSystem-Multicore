@@ -3,7 +3,7 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}
+\usepackage[brazilian]{babel}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
@@ -26,7 +26,6 @@
     citecolor=blue!70!black
 }
 
-% Tradução dos rótulos de algoritmos para português
 \floatname{algorithm}{Algoritmo}
 \algrenewcommand\algorithmicrequire{\textbf{Entrada:}}
 \algrenewcommand\algorithmicensure{\textbf{Saída:}}
@@ -40,7 +39,6 @@
 \algrenewcommand\algorithmicreturn{\textbf{retorne}}
 \algrenewcommand\algorithmicend{\textbf{fim}}
 
-% Estilos TikZ para fluxogramas
 \tikzset{
     startstop/.style={rectangle, rounded corners=6pt, minimum width=2.4cm, minimum height=0.6cm, text centered, draw=black, fill=blue!12, font=\scriptsize\bfseries},
     process/.style={rectangle, minimum width=2.5cm, minimum height=0.62cm, text centered, draw=black, fill=gray!10, font=\scriptsize},
@@ -51,7 +49,7 @@
 
 \begin{document}
 
-\title{Projeto, Implementação e Avaliação Experimental de um Simulador de Arquitetura Multicore RISC 16-bits com Memória Fatiada e Escalonamento Dinâmico}
+\title{Simulador de Arquitetura Multicore RISC 16-bits com Memória Fatiada e Escalonamento Dinâmico}
 
 \author{
 \IEEEauthorblockN{Igor Moreira Lopes}
@@ -73,62 +71,66 @@
 \maketitle
 
 \begin{abstract}
-Este artigo apresenta a evolução de um simulador de máquina RISC de 16 bits \textit{single-core} (baseline) para uma arquitetura \textit{multicore} completa, desenvolvida em C++17, integrando gerenciamento de memória principal unificada no modelo de Tanenbaum e escalonamento dinâmico de processos. A arquitetura suporta $n$ núcleos independentes compartilhando uma memória física organizada em quadros de 16 palavras, com endereçamento lógico de 16 bits fatiado em 12 bits de número de bloco e 4 bits de deslocamento interno, isolamento por tabela de blocos por processo, área protegida de sistema operacional (\texttt{0x0000}--\texttt{0x01FF}), escrita sob demanda (\textit{dirty bit} com \textit{write-back}) e políticas clássicas de substituição FIFO e LRU. No subsistema de escalonamento, foram implementadas quatro políticas — FCFS, SJN, Round Robin (RR) e Prioridade — operando em cenários não preemptivo e preemptivo com salvamento e restauração de contexto em PCB e trava estrita de admissão para lotes fechados. Experimentos determinísticos com 12 programas RISC 16-bits demonstram ganhos de \textit{speedup} de até $3{,}39\times$ com 4 núcleos e $4{,}66\times$ com 8 núcleos frente ao baseline \textit{single-core} ($2.532$ vs. $746$ e $543$ ciclos), além de redução de até $21{,}5\%$ nas faltas de bloco e $23{,}2\%$ no \textit{makespan} com LRU em relação ao FIFO sob contenção de memória.
+Neste trabalho, o simulador RISC de 16 bits \textit{single-core} desenvolvido na etapa anterior da disciplina foi expandido para uma arquitetura \textit{multicore} em C++17 com memória principal unificada e escalonamento dinâmico. O sistema suporta $n$ núcleos que compartilham uma RAM física organizada em quadros de 16 palavras. Cada endereço lógico de 16 bits é dividido em 12 bits de número de bloco e 4 bits de deslocamento interno, conforme o modelo apresentado por Tanenbaum, com proteção da área reservada do sistema operacional (\texttt{0x0000} a \texttt{0x01FF}), tabelas de blocos por processo, escrita diferida (\textit{dirty bit} com \textit{write-back}) e substituição por FIFO ou LRU. O escalonador implementa quatro políticas (FCFS, SJN, Round Robin e Prioridade) nos modos não preemptivo e preemptivo com salvamento de contexto em PCB e bloqueio de novas admissões após a carga inicial do lote. Os testes com 12 programas RISC 16-bits registraram aceleração de $3{,}39\times$ com 4 núcleos e $4{,}66\times$ com 8 núcleos sobre o \textit{baseline single-core} ($2.532$ ciclos contra $746$ e $543$ ciclos). Sob restrição de quadros físicos, o algoritmo LRU reduziu as faltas de bloco em até $21{,}5\%$ e o tempo total de execução em até $23{,}2\%$ em comparação ao FIFO.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Sistemas Operacionais, Arquitetura Multicore, Escalonamento de Processos, Gerenciamento de Memória, Modelo Tanenbaum, FIFO, LRU, Simulação Determinística.
+Sistemas Operacionais, Arquitetura Multicore, Escalonamento de Processos, Gerenciamento de Memória, FIFO, LRU.
 \end{IEEEkeywords}
 
 % ============================================================================
 \section{Introdução}
 % ============================================================================
 
-O gerenciamento concorrente de múltiplos núcleos de processamento e de uma memória principal compartilhada constitui um dos pilares fundamentais dos sistemas operacionais modernos~\cite{tanenbaum2015,silberschatz2018}. Em arquiteturas \textit{single-core} clássicas com processamento em lote (\textit{batch}), os programas executam sequencialmente em um único processador, simplificando o controle de estado, mas subutilizando recursos quando ocorrem latências de entrada e saída (I/O) ou tarefas longas que retêm a CPU. Ao migrar para arquiteturas \textit{multicore}, o núcleo do sistema operacional passa a coordenar paralelamente o despacho de processos, trocas de contexto determinísticas, isolamento de espaços de endereçamento e contenção sobre a memória física unificada.
+Em processadores \textit{single-core} com execução em lote (\textit{batch}), os programas rodam um após o outro sobre uma única CPU. Esse modelo facilita o controle de estado, mas deixa o processador ocioso sempre que há espera por disco ou quando um programa longo bloqueia a fila de execução. Quando o sistema passa a operar com múltiplos núcleos compartilhando a mesma memória principal, o sistema operacional precisa coordenar o despacho paralelo de tarefas, as trocas de contexto e a disputa por quadros de RAM~\cite{tanenbaum2015,silberschatz2018}.
 
-Este trabalho atua como continuação direta do simulador RISC 16-bits \textit{single-core} (\textit{baseline}) desenvolvido anteriormente pela equipe~\cite{baseline_repo}. O objetivo central é expandir a máquina original para uma arquitetura \textit{multicore} parametrizável ($n$ núcleos), incorporando: (i) gerenciamento de memória baseado no modelo de Tanenbaum com fatiamento de bits e políticas clássicas de substituição (\textit{First-In, First-Out} — FIFO e \textit{Least Recently Used} — LRU); (ii) quatro políticas de escalonamento (FCFS, SJN, Round Robin e Prioridade) avaliadas nos modos não preemptivo e preemptivo; e (iii) coleta exata de métricas de desempenho em arquivos de \textit{log} para comparação quantitativa frente ao \textit{baseline}.
+Este projeto dá continuidade direta ao simulador RISC 16-bits \textit{single-core} implementado anteriormente pelo grupo~\cite{baseline_repo}. A arquitetura original foi estendida para suportar $n$ núcleos configuráveis sobre uma memória principal unificada. O gerenciador de memória adota fatiamento de bits (bloco e deslocamento) com políticas de substituição FIFO (\textit{First-In, First-Out}) e LRU (\textit{Least Recently Used}). O escalonador distribui o lote fechado entre os núcleos segundo quatro políticas: FCFS, SJN, Round Robin (RR) e Prioridade, tanto sem preempção quanto com preempção por \textit{quantum}. Ao final de cada simulação, o programa gera arquivos de \textit{log} com as métricas de desempenho usadas na comparação com o \textit{baseline}.
 
 \subsection{Repositório e Instruções de Compilação}
 
 % TODO: Atualizar o link abaixo assim que o repositorio publico no GitHub for criado
-O código-fonte completo, modular e comentado do simulador, bem como a suíte de testes automatizados, o lote de 12 programas RISC e os \textit{scripts} de experimentos, estão disponíveis no repositório público do GitHub em: \url{https://github.com/msjujubr/OperationalSystem-Multicore}.
+O código-fonte, a suíte de testes, os 12 programas de carga e os \textit{scripts} experimentais estão hospedados no GitHub em \url{https://github.com/msjujubr/OperationalSystem-Multicore}.
 
-Para compilar e executar o simulador em ambiente Linux com \texttt{g++} (C++17) e \texttt{make}, utilizam-se os comandos exatos a seguir:
+O projeto usa \texttt{g++} com padrão C++17 e \texttt{make}. Em ambiente Linux, a compilação e a execução seguem os comandos abaixo:
+{\footnotesize
 \begin{verbatim}
 git clone https://github.com/msjujubr/
     OperationalSystem-Multicore.git
 cd OperationalSystem-Multicore
 make          # Compila ./simulador (-O2)
-make test     # Executa 4 suites de testes
+make test     # Roda as 4 suites de testes
 make run      # Execucao padrao (4 nucleos)
-make bench    # Bateria experimental completa
+make bench    # Bateria de experimentos
 \end{verbatim}
+}
 
-Parâmetros individuais podem ser especificados diretamente por linha de comando, como no exemplo:
+Também é possível passar os parâmetros diretamente pela linha de comando:
+{\footnotesize
 \begin{verbatim}
 ./simulador --cores 4 --policy rr \
   --mode preemptive --quantum 6 \
   --mem-policy lru --frames 32 \
   --log logs/experimento.log
 \end{verbatim}
+}
 
 % ============================================================================
 \section{Arquitetura do Simulador e Decisões de Projeto}
 % ============================================================================
 
-O simulador foi projetado em C++17 com separação estrita de responsabilidades em cinco módulos: \textit{CPU Modular} (\texttt{src/cpu/}), \textit{Unidade de Gerenciamento de Memória} (\texttt{src/memory/}), \textit{Escalonador e PCB} (\texttt{src/scheduler/}), \textit{Carregador e Logger} (\texttt{src/loader/}) e \textit{Núcleo de Simulação Determinística} (\texttt{src/kernel/}).
+O código foi dividido em cinco diretórios independentes: CPU modular (\texttt{src/cpu/}), gerenciador de memória (\texttt{src/memory/}), escalonador e PCB (\texttt{src/scheduler/}), leitura de jobs e registro de \textit{logs} (\texttt{src/loader/}) e núcleo de simulação (\texttt{src/kernel/}).
 
-\subsection{Evolução do Baseline para Arquitetura Multicore}
+\subsection{Expansão do Baseline para Múltiplos Núcleos}
 
-No projeto \textit{baseline}~\cite{baseline_repo}, a máquina possuía uma única instância de CPU (\texttt{RegisterBank}, \texttt{ULA} e \texttt{ControlUnit}) acoplada diretamente a um vetor global \texttt{RAM[65536]}. Na nova arquitetura, cada núcleo é encapsulado pela classe \texttt{CPUCore}, mantendo seu próprio banco de 8 registradores gerais (\texttt{R0}--\texttt{R7}) de 16 bits, \texttt{PC}, \texttt{IR}, \texttt{ULA} e \texttt{ControlUnit}, enquanto todos os $n$ núcleos compartilham uma única instância de \texttt{MemoryManager} (RAM física unificada).
+Na versão \textit{baseline}~\cite{baseline_repo}, havia uma única CPU (\texttt{RegisterBank}, \texttt{ULA} e \texttt{ControlUnit}) acessando um vetor estático \texttt{RAM[65536]}. Para suportar $n$ núcleos, cada unidade de processamento passou a ser representada pela classe \texttt{CPUCore}. Cada núcleo possui seu próprio conjunto de 8 registradores de 16 bits (\texttt{R0} a \texttt{R7}), contador de programa (\texttt{PC}), registrador de instrução (\texttt{IR}), ULA e unidade de controle. Todos os núcleos compartilham a mesma instância de \texttt{MemoryManager}.
 
-A compatibilidade binária com o conjunto de instruções (ISA) RISC de 16 bits do \textit{baseline} foi integralmente preservada: \texttt{LOAD} (\texttt{0x1}), \texttt{ADD} (\texttt{0x2}), \texttt{STORE} (\texttt{0x3}), \texttt{SUB} (\texttt{0x4}), \texttt{AND} (\texttt{0x5}), \texttt{OR} (\texttt{0x6}), \texttt{BEQ} (\texttt{0x7}), \texttt{JUMP} (\texttt{0x8}) e \texttt{HALT} (\texttt{0xF}). Todos os programas antigos executam sem alterações, tendo sido adicionadas diretivas opcionais em comentários (\texttt{// @priority} e \texttt{// @burst}) para parametrizar o escalonamento.
+A ISA RISC de 16 bits do trabalho anterior foi mantida sem modificações: \texttt{LOAD} (\texttt{0x1}), \texttt{ADD} (\texttt{0x2}), \texttt{STORE} (\texttt{0x3}), \texttt{SUB} (\texttt{0x4}), \texttt{AND} (\texttt{0x5}), \texttt{OR} (\texttt{0x6}), \texttt{BEQ} (\texttt{0x7}), \texttt{JUMP} (\texttt{0x8}) e \texttt{HALT} (\texttt{0xF}). Os arquivos de teste antigos rodam normalmente no simulador novo. Para informar prioridade e estimativa de tamanho de execução aos escalonadores, o \textit{parser} reconhece as marcações opcionais \texttt{// @priority} e \texttt{// @burst} nos comentários do arquivo; quando ausentes, assume prioridade padrão 5 e estima o \textit{burst} pelo número de instruções do código.
 
-\subsection{Controle de Lote Fechado e Simulação Determinística}
+\subsection{Execução Determinística em Lote Fechado}
 
-Conforme exigido pela especificação, a entrada de novos processos durante a execução do lote é estritamente proibida. Antes do ciclo $t = 0$, o método \texttt{loadBatchFromFiles()} lê todos os arquivos do disco, instancia os blocos de controle de processo (\texttt{PCB}), carrega suas imagens na área de disco simulada da MMU, admite todos os processos na fila \texttt{READY} e aciona \texttt{scheduler.lockBatch()}. Qualquer tentativa posterior de admissão dispara uma exceção \texttt{std::logic\_error}.
+A especificação proíbe a entrada de novos processos depois que o lote começa a executar. Por isso, o método \texttt{loadBatchFromFiles()} lê todos os programas do disco antes do ciclo $t = 0$, cria seus respectivos blocos de controle de processo (\texttt{PCB}), carrega o código e os dados no disco simulado da MMU, coloca todos os processos na fila \texttt{READY} e chama \texttt{scheduler.lockBatch()}. Depois dessa trava, qualquer tentativa de admitir outro processo lança \texttt{std::logic\_error}.
 
-A simulação avança de forma síncrona ciclo a ciclo (\textit{tick-by-tick}), garantindo determinismo absoluto entre execuções. A Fig.~\ref{fig:arch_flow} ilustra o fluxo geral do núcleo simulador.
+O relógio global avança de um em um ciclo (\textit{tick-by-tick}). Em cada ciclo, o simulador percorre os núcleos em ordem fixa ($c = 0, \dots, n-1$), o que torna os resultados reproduzíveis entre execuções. A Fig.~\ref{fig:arch_flow} resume esse fluxo.
 
 \begin{figure}[!t]
 \centering
@@ -151,19 +153,19 @@ A simulação avança de forma síncrona ciclo a ciclo (\textit{tick-by-tick}), 
     \draw [arrow] (preempt) -- (wait);
     \draw [arrow] (wait.west) -- ++(-0.35,0) |- (loop.west);
 \end{tikzpicture}
-\caption{Fluxograma geral da arquitetura multicore e do ciclo determinístico de simulação.}
+\caption{Fluxograma da arquitetura multicore e do laço de simulação ciclo a ciclo.}
 \label{fig:arch_flow}
 \end{figure}
 
 \subsection{Gerenciamento de Memória (Modelo Tanenbaum)}
 
-A memória principal unificada opera com palavras de $x = 16$ bits (\texttt{uint16\_t}). Cada endereço lógico de 16 bits gerado por um processo é fatiado por operações bit a bit em dois campos:
+A memória principal unificada trabalha com palavras de $x = 16$ bits (\texttt{uint16\_t}). Todo endereço lógico emitido por uma CPU é fatiado por deslocamento e máscara de bits:
 \begin{equation}
-\text{bloco} = (\text{addr} \gg 4) \ \& \ \texttt{0x0FFF}, \qquad \text{offset} = \text{addr} \ \& \ \texttt{0x000F}
+\text{bloco} = (\text{addr} \gg 4) \ \& \ \texttt{0x0FFF}, \quad \text{offset} = \text{addr} \ \& \ \texttt{0x000F}
 \end{equation}
-Assim, os 12 bits mais significativos identificam até $2^{12} = 4.096$ blocos lógicos por processo, enquanto os 4 bits menos significativos representam o deslocamento interno em blocos de $2^4 = 16$ palavras. Endereços lógicos inferiores a \texttt{0x0200} pertencem à área protegida do sistema operacional; qualquer acesso em modo usuário a essa faixa gera interrupção de hardware (\texttt{SEGFAULT}).
+Os 12 bits mais significativos endereçam até $2^{12} = 4.096$ blocos lógicos por processo, e os 4 bits menos significativos selecionam uma das $2^4 = 16$ palavras dentro do bloco. Endereços menores que \texttt{0x0200} pertencem à região protegida do sistema operacional. Qualquer leitura ou escrita de processo de usuário nessa faixa dispara uma interrupção de falha de segmentação (\texttt{SEGFAULT}) e encerra apenas o processo infrator.
 
-Cada processo possui sua própria tabela de blocos (\texttt{PageTable}), garantindo isolamento completo na RAM física compartilhada de $K$ quadros ($K \times 16$ palavras). Caso o bloco solicitado não esteja presente na RAM, ocorre uma falta de bloco (\textit{block fault}), penalizada em $50$ ciclos de I/O de disco (mesmo custo do \textit{baseline}). Se todos os $K$ quadros estiverem ocupados, a MMU seleciona um quadro vítima por \textbf{FIFO} (quadro carregado há mais tempo) ou \textbf{LRU} (quadro com menor carimbo temporal de último acesso). Se o quadro vítima possuir o bit de modificação ativo (\textit{dirty}), seu conteúdo é persistido no \textit{backing store} (\textit{write-back}, $+25$ ciclos) antes da carga do novo bloco. A Fig.~\ref{fig:mmu_flow} detalha esse pipeline.
+Cada processo mantém sua própria tabela de blocos (\texttt{PageTable}), isolando seu espaço lógico de código e dados na RAM física compartilhada de $K$ quadros ($K \times 16$ palavras). Quando o bloco requisitado está residente na RAM, o acesso custa $1$ ciclo. Caso contrário, ocorre uma falta de bloco (\textit{block fault}), com penalidade de $50$ ciclos de acesso ao disco, valor igual ao usado no \textit{baseline}. Se não houver quadro físico livre, a MMU escolhe uma vítima por \textbf{FIFO} (quadro carregado há mais tempo) ou por \textbf{LRU} (quadro cujo último acesso é o mais antigo). Quando a vítima tem o bit de modificação ativo (\textit{dirty}), seu conteúdo é gravado de volta no disco (\textit{write-back}, $+25$ ciclos) antes de o novo bloco ser trazido. Esse mecanismo aparece na Fig.~\ref{fig:mmu_flow}.
 
 \begin{figure}[!t]
 \centering
@@ -188,21 +190,21 @@ Cada processo possui sua própria tabela de blocos (\texttt{PageTable}), garanti
     \draw [arrow] (free.west) -| ([xshift=-0.3cm]evict.west) node[pos=0.25, above, font=\scriptsize]{Sim} |- (loadblk.west);
     \draw [arrow] (evict) -- (loadblk);
 \end{tikzpicture}
-\caption{Fluxograma de tradução de endereços e substituição de blocos (FIFO/LRU) na MMU.}
+\caption{Fluxograma da MMU: verificação de proteção, fatiamento de bits e substituição de blocos.}
 \label{fig:mmu_flow}
 \end{figure}
 
-\subsection{Políticas de Escalonamento e Troca de Contexto}
+\subsection{Escalonamento e Troca de Contexto}
 
-O módulo \texttt{Scheduler} implementa quatro políticas clássicas sobre uma fila de prontos compartilhada entre os $n$ núcleos:
+A classe \texttt{Scheduler} gerencia uma fila compartilhada de processos prontos para todos os núcleos, suportando quatro políticas:
 \begin{itemize}
-    \item \textbf{FCFS}: seleciona o primeiro processo da fila na ordem de admissão do lote.
-    \item \textbf{SJN}: seleciona o processo com menor estimativa de \textit{burst} (ou menor tempo restante no modo preemptivo).
-    \item \textbf{Round Robin (RR)}: opera em ordem circular com fatia de tempo (\textit{quantum} $q$ configurável).
-    \item \textbf{Prioridade}: seleciona o processo com menor índice numérico de prioridade ($1$ = máxima prioridade), desempatando por ordem de chegada.
+    \item \textbf{FCFS}: retira sempre o primeiro processo da fila de prontos, respeitando a ordem inicial do lote.
+    \item \textbf{SJN}: escolhe o processo com menor \textit{burst} estimado (no modo preemptivo, usa o tempo restante estimado).
+    \item \textbf{Round Robin (RR)}: opera com fila circular e fatia de tempo (\textit{quantum} $q$ configurável).
+    \item \textbf{Prioridade}: seleciona o processo com menor número de prioridade ($1$ indica a prioridade mais alta), mantendo ordem de chegada em empates.
 \end{itemize}
 
-Nos dois modos experimentais exigidos, o comportamento difere de forma explícita: no modo \textbf{não preemptivo}, um processo retém o núcleo até executar \texttt{HALT}; no modo \textbf{preemptivo}, ao esgotar o \textit{quantum} $q$ (ou quando surge processo pronto mais prioritário / mais curto), o núcleo salva o \texttt{CPUContext} no PCB, contabiliza a penalidade de troca de contexto ($2$ ciclos) e reinsere o processo na fila \texttt{READY}. A Fig.~\ref{fig:sched_flow} apresenta o fluxo decisório do escalonador, e os Algoritmos~\ref{alg:select} e~\ref{alg:preempt} formalizam os pseudocódigos implementados.
+No modo \textbf{não preemptivo}, um processo ocupa o núcleo até encontrar \texttt{HALT} ou sofrer erro de hardware. No modo \textbf{preemptivo}, assim que a tarefa consome $q$ instruções consecutivas (ou quando existe na fila um processo mais prioritário em Prioridade, ou com menor tempo restante em SJN), o núcleo salva o \texttt{CPUContext} (\texttt{R0..R7}, \texttt{PC} e \texttt{IR}) no PCB, devolve o processo ao fim da fila \texttt{READY} e aplica uma latência de $2$ ciclos de troca de contexto. A Fig.~\ref{fig:sched_flow} e os Algoritmos~\ref{alg:select} e~\ref{alg:preempt} descrevem essa lógica.
 
 \begin{figure}[!t]
 \centering
@@ -223,7 +225,7 @@ Nos dois modos experimentais exigidos, o comportamento difere de forma explícit
     \draw [arrow] (cond) -- node[right, font=\scriptsize]{Sim} (sw);
     \draw [arrow] (cond.east) -| node[near start, above, font=\scriptsize]{Não} (keep.south);
 \end{tikzpicture}
-\caption{Fluxograma da decisão de preempção e troca de contexto por núcleo.}
+\caption{Fluxograma da decisão de preempção e salvamento de contexto por núcleo.}
 \label{fig:sched_flow}
 \end{figure}
 
@@ -236,8 +238,10 @@ Nos dois modos experimentais exigidos, o comportamento difere de forma explícit
 \If{$Q = \emptyset$}
     \State \Return $-1$
 \EndIf
-\If{$P \in \{\text{FCFS}, \text{RR}\}$}
-    \State \Return $\text{pop\_front}(Q)$
+\If{$P = \text{FCFS}$}
+    \State \Return $\text{pop\_front}(Q)$ \Comment{Ordem de chegada no lote}
+\ElsIf{$P = \text{RR}$}
+    \State \Return $\text{pop\_front}(Q)$ \Comment{Fila circular após preempção}
 \ElsIf{$P = \text{SJN}$}
     \State $b \gets \arg\min_{p \in Q} \big(M = \text{PREEMPT} \ ? \ T[p].\text{remBurst} : T[p].\text{estBurst}\big)$
     \State Remover $b$ de $Q$; \Return $b$
@@ -249,7 +253,7 @@ Nos dois modos experimentais exigidos, o comportamento difere de forma explícit
 \end{algorithm}
 
 \begin{algorithm}[!t]
-\caption{Avaliação de Preempção e Troca de Contexto}
+\caption{Verificação de Preempção e Troca de Contexto}
 \label{alg:preempt}
 \begin{algorithmic}[1]
 \Require Núcleo $c$, processo ativo $p$, fila $Q$, política $P$, modo $M$, quantum $q$
@@ -275,27 +279,27 @@ Nos dois modos experimentais exigidos, o comportamento difere de forma explícit
 \section{Metodologia Experimental}
 % ============================================================================
 
-Para avaliar rigorosamente a arquitetura proposta, construiu-se um lote fechado de $M = 12$ programas RISC 16-bits (\texttt{job01} a \texttt{job12}), totalizando $660$ instruções executadas e $869$ acessos à memória distribuídos em $37$ blocos lógicos únicos. O lote inclui os três programas originais do \textit{baseline} (\texttt{job01\_soma}, \texttt{job02\_vetor}, \texttt{job03\_loop}) combinados a nove cargas complementares: tarefas curtas de ULA (\texttt{job04}, \texttt{job11}), laços CPU-bound médios e longos (\texttt{job05}, \texttt{job06}), acesso sequencial a múltiplos blocos (\texttt{job07}), padrão de alta localidade temporal (\texttt{job08}), escrita intensiva geradora de blocos \textit{dirty} (\texttt{job09}), tarefa crítica de prioridade máxima (\texttt{job10}, \texttt{priority=1}) e carga mista pesada (\texttt{job12}).
+Os experimentos usaram um lote fechado com $M = 12$ programas RISC 16-bits (\texttt{job01} a \texttt{job12}). Juntos, eles executam $660$ instruções e realizam $869$ acessos à memória sobre $37$ blocos lógicos distintos. Os três primeiros programas (\texttt{job01\_soma}, \texttt{job02\_vetor} e \texttt{job03\_loop}) vêm diretamente do repositório \textit{baseline}. Os outros nove foram escritos para exercitar situações diferentes de escalonamento e memória: cálculos curtos de ULA (\texttt{job04}, \texttt{job11}), laços médios e longos (\texttt{job05}, \texttt{job06}), varredura sequencial em 6 blocos (\texttt{job07}), padrão de alta localidade temporal (\texttt{job08}), escrita repetida em múltiplos blocos para forçar \textit{write-backs} (\texttt{job09}), tarefa curta de prioridade máxima no fim da fila (\texttt{job10}, \texttt{priority=1}) e uma carga mista longa (\texttt{job12}).
 
-As métricas registradas nos arquivos de \textit{log} seguem definições formais clássicas~\cite{tanenbaum2015,arpaci2018}:
+Em cada execução, o módulo \texttt{MetricsLogger} grava um relatório textual (\texttt{.log}) e uma linha em CSV com as seguintes métricas~\cite{tanenbaum2015,arpaci2018}:
 \begin{itemize}
-    \item \textbf{Tempo médio de espera ($\overline{W}$)}: $\frac{1}{M}\sum_{i=1}^{M} W_i$, onde $W_i$ conta os ciclos em que o processo $i$ permaneceu na fila \texttt{READY}.
-    \item \textbf{Tempo médio de retorno ($\overline{T}$)}: $\frac{1}{M}\sum_{i=1}^{M} (t_{\text{fim},i} - t_{\text{chegada},i})$, com $t_{\text{chegada},i} = 0$.
-    \item \textbf{Eficiência por núcleo ($E_c$)}: $\frac{\text{busyCycles}_c}{\text{makespan}} \times 100\%$.
-    \item \textbf{Utilização média da CPU ($U_{\text{CPU}}$)}: $\frac{1}{n}\sum_{c=0}^{n-1} E_c$.
-    \item \textbf{Throughput global ($\Theta$)}: $\frac{M \times 1000}{\text{makespan}}$ (jobs/1.000 ciclos) e $\text{IPC} = \frac{\text{TotalInst}}{\text{makespan}}$.
-    \item \textbf{Speedup ($S_n$)}: $T_1 / T_n$, onde $T_1$ é o \textit{makespan} do \textit{baseline single-core} ($n=1$).
+    \item \textbf{Tempo médio de espera ($\overline{W}$)}: média de ciclos que os $M$ processos passaram na fila \texttt{READY}.
+    \item \textbf{Tempo médio de retorno ($\overline{T}$)}: média de $(t_{\text{fim},i} - t_{\text{chegada},i})$, com $t_{\text{chegada},i} = 0$ para todo o lote.
+    \item \textbf{Eficiência por núcleo ($E_c$)}: $(\text{busyCycles}_c / \text{makespan}) \times 100\%$.
+    \item \textbf{Utilização média da CPU ($U_{\text{CPU}}$)}: média aritmética de $E_c$ entre os $n$ núcleos.
+    \item \textbf{Throughput global ($\Theta$)}: $(M \times 1.000) / \text{makespan}$ (jobs por 1.000 ciclos) e $\text{IPC} = \text{TotalInst} / \text{makespan}$.
+    \item \textbf{Speedup ($S_n$)}: razão $T_1 / T_n$, onde $T_1$ é o \textit{makespan} da configuração \textit{single-core} ($n=1$).
 \end{itemize}
 
-Foram conduzidos quatro experimentos controlados: \textbf{Exp.~1} (escalabilidade $n \in \{1, 2, 4, 8\}$, comparando diretamente ao \textit{baseline} $n=1$); \textbf{Exp.~2} (as 4 políticas de escalonamento nos modos não preemptivo e preemptivo em $n=4$); \textbf{Exp.~3} (sensibilidade ao \textit{quantum} $q \in \{2, 4, 6, 10, 16, 32\}$ no RR preemptivo); e \textbf{Exp.~4} (FIFO vs. LRU variando a RAM física entre $6$ e $48$ quadros).
+Foram executados quatro conjuntos de testes: (1) escalabilidade com $n \in \{1, 2, 4, 8\}$ núcleos para comparar diretamente com o \textit{baseline} ($n=1$); (2) comparação entre FCFS, SJN, RR e Prioridade nos dois modos de execução com $n=4$; (3) variação do \textit{quantum} $q \in \{2, 4, 6, 10, 16, 32\}$ no RR preemptivo; e (4) comparação entre FIFO e LRU com a RAM física variando de $6$ a $48$ quadros.
 
 % ============================================================================
 \section{Resultados e Discussão}
 % ============================================================================
 
-\subsection{Desempenho Multicore vs. Baseline Single-Core (Exp. 1)}
+\subsection{Multicore vs. Baseline Single-Core (Exp. 1)}
 
-A Tabela~\ref{tab:exp1} e a Fig.~\ref{fig:scalability} comparam o desempenho da versão \textit{multicore} ($n = 2, 4, 8$) contra o \textit{baseline single-core} ($n = 1$) com $32$ quadros físicos e política LRU.
+A Tabela~\ref{tab:exp1} e a Fig.~\ref{fig:scalability} reúnem os resultados para $n = 1, 2, 4$ e $8$ núcleos com $32$ quadros físicos e substituição LRU.
 
 \begin{table}[!t]
 \centering
@@ -347,13 +351,13 @@ RR 8c (q=6)    &   543 & 4,66$\times$ &    27,17 &   238,08 & 15,19 & 22,10 \\
 \legend{{FCFS (Não Preemptivo)}, {RR (Preemptivo, $q=6$)}}
 \end{axis}
 \end{tikzpicture}
-\caption{Redução do \textit{makespan} da arquitetura multicore ($n=2, 4, 8$) em comparação ao baseline \textit{single-core} ($n=1$).}
+\caption{Redução do \textit{makespan} na arquitetura multicore ($n=2, 4, 8$) em relação ao \textit{baseline single-core} ($n=1$).}
 \label{fig:scalability}
 \end{figure}
 
-Observa-se que a expansão de 1 para 4 núcleos reduz o tempo total do lote de $2.532$ ciclos para $908$ ciclos no FCFS ($S_4 = 2{,}79\times$) e para $746$ ciclos no RR preemptivo ($S_4 = 3{,}39\times$ sobre o \textit{baseline} FCFS e $3{,}66\times$ sobre o RR \textit{single-core}), elevando o \textit{throughput} global de $4{,}74$ para $16{,}09$ jobs por 1.000 ciclos. Um resultado particularmente relevante ocorre ao comparar FCFS e RR em $n = 4$: embora no \textit{single-core} o RR seja mais lento devido às $100$ trocas de contexto ($2.732$ vs. $2.532$), no \textit{multicore} o RR supera o FCFS em $17{,}8\%$ ($746$ vs. $908$ ciclos).
+Ao passar de 1 para 4 núcleos, o \textit{makespan} cai de $2.532$ para $908$ ciclos no FCFS ($S_4 = 2{,}79\times$) e para $746$ ciclos no RR preemptivo ($S_4 = 3{,}39\times$ sobre o \textit{baseline} FCFS). O \textit{throughput} global sobe de $4{,}74$ para $16{,}09$ jobs por 1.000 ciclos. Com 8 núcleos, o RR atinge $543$ ciclos ($S_8 = 4{,}66\times$). A escala não é linear ($S_8 < 8$) por causa do tamanho desigual das tarefas e das $37$ faltas compulsórias de bloco, que somam $1.850$ ciclos de espera de disco. Como esse tempo de I/O não desaparece com mais núcleos, ele limita a utilização média da CPU entre $13{,}9\%$ e $26{,}1\%$, comportamento compatível com a Lei de Amdahl~\cite{patterson2017}.
 
-A explicação decorre da eficiência por núcleo registrada nos \textit{logs} (Tabela~\ref{tab:percore}): no FCFS não preemptivo, o \texttt{Core 1} ficou retido por dois processos longos sequenciais (\texttt{job06} e \texttt{job12}), atingindo $44{,}05\%$ de eficiência enquanto os núcleos 2 e 3 permaneceram ociosos por $384$ e $433$ ciclos ($7{,}93\%$ e $8{,}04\%$). Já no RR preemptivo, o fatiamento por \textit{quantum} redistribuiu dinamicamente os laços pesados entre os núcleos disponíveis, reduzindo drasticamente a ociosidade dos núcleos 2 e 3 e elevando a utilização média da CPU de $18{,}17\%$ para $22{,}12\%$. Além disso, a utilização absoluta em torno de $18\%$--$26\%$ reflete o gargalo estrutural dos $37$ \textit{block faults} compulsórios ($37 \times 50 = 1.850$ ciclos de espera em disco), evidenciando o limite imposto pela Lei de Amdahl quando há latência de I/O~\cite{patterson2017}.
+Chama atenção o comportamento invertido entre FCFS e RR ao migrar de 1 para 4 núcleos. No \textit{single-core}, o RR é $200$ ciclos mais lento que o FCFS por causa das $100$ trocas de contexto ($2.732$ vs. $2.532$). Já com 4 núcleos, o RR termina $17{,}8\%$ antes do FCFS ($746$ vs. $908$ ciclos). A Tabela~\ref{tab:percore} explica o motivo. No FCFS sem preempção, o \texttt{Core 1} pegou dois programas longos seguidos (\texttt{job06} e \texttt{job12}) e ficou ocupado por $400$ ciclos ($44{,}05\%$ de eficiência), enquanto os núcleos 2 e 3 ficaram parados por $384$ e $433$ ciclos após terminarem os jobs curtos. No RR preemptivo, o limite de \textit{quantum} devolve os processos longos à fila, permitindo que outros núcleos assumam parte do trabalho e reduzindo a ociosidade média de $276{,}5$ para $84{,}0$ ciclos.
 
 \begin{table}[!t]
 \centering
@@ -378,7 +382,7 @@ Core 3 &  73 & 433 &  8,04 & 165 &  55 & 22,12 \\
 
 \subsection{Comparação das 4 Políticas de Escalonamento (Exp. 2)}
 
-A Fig.~\ref{fig:policies} confronta o tempo médio de espera ($\overline{W}$) e o tempo médio de retorno ($\overline{T}$) das quatro políticas nos modos não preemptivo e preemptivo ($n=4$, $q=6$).
+A Fig.~\ref{fig:policies} mostra o tempo médio de espera ($\overline{W}$) e o tempo médio de retorno ($\overline{T}$) das quatro políticas com $n=4$ núcleos nos modos não preemptivo e preemptivo ($q=6$).
 
 \begin{figure}[!t]
 \centering
@@ -407,20 +411,20 @@ A Fig.~\ref{fig:policies} confronta o tempo médio de espera ($\overline{W}$) e 
 \legend{$\overline{W}$ Não Preempt., $\overline{W}$ Preempt., $\overline{T}$ Não Preempt., $\overline{T}$ Preempt.}
 \end{axis}
 \end{tikzpicture}
-\caption{Comparação de tempo médio de espera ($\overline{W}$) e de retorno ($\overline{T}$) entre FCFS, SJN, RR e Prioridade nos cenários não preemptivo e preemptivo ($n=4$).}
+\caption{Tempo médio de espera ($\overline{W}$) e de retorno ($\overline{T}$) para FCFS, SJN, RR e Prioridade nos modos não preemptivo e preemptivo ($n=4$).}
 \label{fig:policies}
 \end{figure}
 
-Os dados confirmam integralmente a teoria clássica de escalonamento:
+Os resultados mostram três pontos práticos:
 \begin{enumerate}
-    \item \textbf{SJN e Prioridade (Não Preemptivos)} alcançaram os menores tempos médios de espera ($103{,}67$ e $102{,}83$ ciclos) e de retorno ($314{,}17$ e $313{,}33$ ciclos), mitigando o efeito comboio (\textit{convoy effect}) ao despachar tarefas curtas (\texttt{job04}, \texttt{job11}) e críticas (\texttt{job10}, \texttt{priority=1}) antes dos laços extensos (\texttt{job06}, \texttt{job12}).
-    \item \textbf{Round Robin Preemptivo} elevou o tempo médio de espera ($221{,}58$ ciclos) devido ao compartilhamento de CPU entre todas as tarefas prontas e às $61$ trocas de contexto, mas obteve o melhor tempo médio de resposta ($73{,}83$ ciclos vs. $126{,}17$ no FCFS — redução de $41{,}5\%$) e o maior \textit{throughput} global ($16{,}09$ jobs/1k ciclos).
-    \item No cenário não preemptivo, RR degenera exatamente para FCFS ($\overline{W} = 126{,}17$, $\overline{T} = 336{,}67$), confirmando que a preempção por \textit{quantum} é condição necessária para a justiça temporal do algoritmo.
+    \item \textbf{SJN e Prioridade sem preempção} produziram as menores médias de espera ($103{,}67$ e $102{,}83$ ciclos) e de retorno ($314{,}17$ e $313{,}33$ ciclos). Ao antecipar programas curtos (\texttt{job04}, \texttt{job11}) e prioritários (\texttt{job10}), ambos evitam o efeito comboio causado por \texttt{job06} e \texttt{job12}.
+    \item \textbf{Round Robin preemptivo} aumentou a espera média para $221{,}58$ ciclos porque alterna os processos antes da conclusão, somando $61$ trocas de contexto. Em contrapartida, obteve o menor tempo médio de resposta ($73{,}83$ ciclos contra $126{,}17$ no FCFS, queda de $41{,}5\%$) e o maior \textit{throughput} ($16{,}09$ jobs/1k ciclos).
+    \item \textbf{Equivalência entre FCFS e RR nos extremos}: sem preempção, RR não interrompe tarefas e reproduz exatamente o FCFS ($\overline{W} = 126{,}17$, $\overline{T} = 336{,}67$). Inversamente, quando se aplica preempção por \textit{quantum} sobre a fila FIFO do FCFS, ele passa a se comportar como Round Robin ($\overline{W} = 221{,}58$, $\overline{T} = 437{,}17$).
 \end{enumerate}
 
 \subsection{Sensibilidade ao Quantum no Modo Preemptivo (Exp. 3)}
 
-A Fig.~\ref{fig:quantum} evidencia o compromisso clássico na escolha do \textit{quantum} $q$ no Round Robin ($n=4$). Com $q=2$, o tempo de resposta atinge seu mínimo ($65{,}50$ ciclos), porém o sistema executa $189$ trocas de contexto, degradando o \textit{makespan} para $794$ ciclos. O ponto ótimo de desempenho global ocorre em $q = 10$ (\textit{makespan} de $740$ ciclos, $32$ trocas de contexto e \textit{throughput} de $16{,}22$ jobs/1k ciclos). Para $q = 32$, as trocas caem para $7$, mas a responsividade piora para $89{,}33$ ciclos e o desbalanceamento entre núcleos volta a elevar o \textit{makespan} ($770$ ciclos).
+Na Fig.~\ref{fig:quantum}, variou-se o \textit{quantum} $q$ no Round Robin com 4 núcleos. Para $q = 2$, o tempo médio de resposta cai para $65{,}50$ ciclos, mas o sistema executa $189$ trocas de contexto e o \textit{makespan} sobe para $794$ ciclos. O melhor equilíbrio ocorre em $q = 10$, com \textit{makespan} de $740$ ciclos, $32$ trocas de contexto e \textit{throughput} de $16{,}22$ jobs por 1.000 ciclos. Quando $q$ cresce para $32$, ocorrem apenas $7$ trocas de contexto; a resposta piora para $89{,}33$ ciclos e o desbalanceamento volta a elevar o \textit{makespan} para $770$ ciclos.
 
 \begin{figure}[!t]
 \centering
@@ -459,13 +463,13 @@ A Fig.~\ref{fig:quantum} evidencia o compromisso clássico na escolha do \textit
 \addlegendentry{Trocas de Contexto}
 \end{axis}
 \end{tikzpicture}
-\caption{Impacto do \textit{quantum} $q$ sobre o \textit{makespan} e o número de trocas de contexto (RR preemptivo, $n=4$).}
+\caption{Relação entre \textit{quantum} $q$, \textit{makespan} e número de trocas de contexto no RR preemptivo ($n=4$).}
 \label{fig:quantum}
 \end{figure}
 
 \subsection{Substituição de Memória: FIFO vs. LRU (Exp. 4)}
 
-Por fim, a Tabela~\ref{tab:mem} e a Fig.~\ref{fig:mem} avaliam o subsistema de memória sob diferentes capacidades da RAM física compartilhada ($6$ a $48$ quadros, $n=4$, RR preemptivo).
+A Tabela~\ref{tab:mem} e a Fig.~\ref{fig:mem} comparam FIFO e LRU variando o total de quadros físicos $K$ da RAM compartilhada entre $6$ e $48$ ($n=4$, RR preemptivo).
 
 \begin{table}[!t]
 \centering
@@ -511,19 +515,21 @@ Por fim, a Tabela~\ref{tab:mem} e a Fig.~\ref{fig:mem} avaliam o subsistema de m
 \legend{FIFO, LRU}
 \end{axis}
 \end{tikzpicture}
-\caption{Curva de faltas de bloco (\textit{block faults}) para FIFO e LRU em função da capacidade da RAM física compartilhada ($n=4$).}
+\caption{Faltas de bloco em FIFO e LRU conforme a quantidade de quadros físicos da RAM unificada ($n=4$).}
 \label{fig:mem}
 \end{figure}
 
-Sob forte contenção intermediária ($K \in \{8, 12, 16, 24\}$), a política \textbf{LRU supera consistentemente o FIFO}. Em $K = 12$ quadros, o LRU reduz as faltas de bloco de $191$ para $150$ ($-21{,}5\%$), eleva a taxa de acertos (\textit{hit ratio}) de $78{,}02\%$ para $82{,}74\%$ e encurta o \textit{makespan} em $20{,}1\%$ ($3.058 \to 2.443$ ciclos). Em $K = 24$ quadros, o LRU reduz as substituições de $22$ para apenas $9$, alcançando \textit{makespan} $23{,}2\%$ menor ($775$ vs. $1.009$). Isso ocorre porque cargas com localidade temporal (como \texttt{job08\_mem\_localidade} e os blocos de código dos laços ativos) mantêm seus blocos frequentemente referenciados residentes na RAM no LRU, enquanto o FIFO expulsa blocos quentes apenas pela sua idade de carga. Em $K = 6$ quadros, ambos sofrem \textit{thrashing} severo (mais de $288$ faltas e utilização de CPU abaixo de $4\%$), pois o conjunto de trabalho ativo dos $4$ processos simultâneos excede a capacidade física. A partir de $K = 32$ quadros, como processos finalizados liberam seus quadros e o conjunto de trabalho ativo cabe integralmente na RAM, restam apenas as $37$ faltas compulsórias iniciais (\textit{hit ratio} de $95{,}74\%$), fazendo FIFO e LRU convergirem.
+Na faixa intermediária de contenção ($K \in \{8, 12, 16, 24\}$), o \textbf{LRU supera o FIFO} em todas as métricas. Com $K = 12$, o LRU derruba as faltas de bloco de $191$ para $150$ ($-21{,}5\%$), eleva o \textit{hit ratio} de $78{,}02\%$ para $82{,}74\%$ e encurta o \textit{makespan} em $20{,}1\%$ ($3.058$ para $2.443$ ciclos). Com $K = 24$, as substituições caem de $22$ para $9$ e o tempo total cai $23{,}2\%$ ($775$ contra $1.009$ ciclos). Essa diferença vem da preservação de blocos frequentemente acessados em laços e em \texttt{job08\_mem\_localidade}, enquanto o FIFO descarta blocos ainda em uso apenas por terem sido carregados primeiro.
+
+Nos dois extremos o cenário muda. Com $K = 6$, os 4 núcleos competem por menos quadros do que o conjunto de trabalho ativo exige, levando ambos os algoritmos a \textit{thrashing} (quase $290$ faltas e utilização de CPU abaixo de $4\%$). A partir de $K = 32$, todos os blocos ativos cabem simultaneamente na memória, pois processos encerrados liberam seus quadros; restam somente as $37$ faltas iniciais obrigatórias (\textit{hit ratio} de $95{,}74\%$), zerando a diferença entre FIFO e LRU.
 
 % ============================================================================
 \section{Conclusão}
 % ============================================================================
 
-Este trabalho apresentou o projeto, a implementação modular em C++17 e a validação experimental de um simulador de arquitetura \textit{multicore} RISC de 16 bits, evoluindo diretamente a arquitetura \textit{single-core} anterior. Todos os requisitos arquiteturais foram atendidos e validados por testes automatizados: execução determinística de lote fechado com trava de admissão, memória principal unificada no modelo de Tanenbaum com fatiamento de bits ($12+4$) e substituição FIFO/LRU, quatro políticas de escalonamento (FCFS, SJN, RR e Prioridade) em cenários não preemptivo e preemptivo, e geração completa de \textit{logs} de métricas.
+A extensão do simulador RISC 16-bits para uma arquitetura \textit{multicore} permitiu observar na prática a interação entre escalonamento de processos e gerenciamento de memória compartilhada. A solução manteve compatibilidade com a ISA do \textit{baseline}, impôs o travamento de admissão para lotes fechados, implementou o fatiamento de endereços em $12+4$ bits com proteção de área do SO e substituição FIFO/LRU, e coletou em \textit{logs} todas as métricas exigidas para as quatro políticas nos modos não preemptivo e preemptivo.
 
-Os experimentos comprovaram ganhos expressivos de paralelismo ($3{,}39\times$ com 4 núcleos e $4{,}66\times$ com 8 núcleos sobre o \textit{baseline}), demonstraram como a preempção melhora o balanceamento de carga entre núcleos e a responsividade, e quantificaram a vantagem do LRU sobre o FIFO na preservação da localidade temporal sob restrição de quadros físicos. Como trabalhos futuros, sugere-se a inclusão de hierarquia de cache L1 privada por núcleo com protocolo de coerência (MESI) e suporte a políticas de afinidade de núcleo (\textit{processor affinity}).
+Os testes mostraram aceleração de $3{,}39\times$ com 4 núcleos e $4{,}66\times$ com 8 núcleos frente à versão \textit{single-core}, além de evidenciar que a preempção no Round Robin melhora o balanceamento entre núcleos mesmo adicionando custo de troca de contexto. Na memória, o LRU reduziu em até $21{,}5\%$ as faltas de bloco sob contenção intermediária. Como limitação, o simulador adota latência fixa de disco e não modela caches L1 privadas; a adição de caches locais com protocolo de coerência (como MESI) e afinidade de núcleo fica como extensão natural do projeto.
 
 % ============================================================================
 \begin{thebibliography}{00}
