@@ -185,13 +185,13 @@ make clean
 │   └── run_benchmarks.py       # Automação dos 4 experimentos
 ├── logs/                       # Logs e CSVs gerados pelas simulações
 └── docs/artigo/
-    ├── main.tex                # Fonte LaTeX do artigo científico (IEEE Conference)
-    └── main.pdf                # Artigo científico compilado em PDF
+    ├── artigo_simulador_multicore_ieee.tex   # Fonte LaTeX do artigo científico (IEEE Conference)
+    └── artigo_simulador_multicore_ieee.pdf   # Artigo científico compilado em PDF
 ```
 
 ### Documentação Científica
 
-O artigo completo no formato **IEEE Conference** (com fluxogramas em TikZ, pseudocódigos dos escalonadores e gráficos comparando *multicore* vs. *baseline single-core*) está disponível em [`docs/artigo/main.pdf`](docs/artigo/main.pdf) (fonte em [`docs/artigo/main.tex`](docs/artigo/main.tex)).
+O artigo completo no formato **IEEE Conference** (com fluxogramas em TikZ, pseudocódigos dos escalonadores e gráficos comparando *multicore* vs. *baseline single-core*) está disponível em [`docs/artigo/artigo_simulador_multicore_ieee.pdf`](docs/artigo/artigo_simulador_multicore_ieee.pdf) (fonte em [`docs/artigo/artigo_simulador_multicore_ieee.tex`](docs/artigo/artigo_simulador_multicore_ieee.tex)).
 
 ### Equipe
 
@@ -326,7 +326,7 @@ make clean
 
 ### Scientific Paper
 
-The full **IEEE Conference** paper (with TikZ module flowcharts, scheduler pseudocodes, and pgfplots comparisons between the multicore simulator and the single-core baseline) is available at [`docs/artigo/main.pdf`](docs/artigo/main.pdf) (LaTeX source at [`docs/artigo/main.tex`](docs/artigo/main.tex)).
+The full **IEEE Conference** paper (with TikZ module flowcharts, scheduler pseudocodes, and pgfplots comparisons between the multicore simulator and the single-core baseline) is available at [`docs/artigo/artigo_simulador_multicore_ieee.pdf`](docs/artigo/artigo_simulador_multicore_ieee.pdf) (LaTeX source at [`docs/artigo/artigo_simulador_multicore_ieee.tex`](docs/artigo/artigo_simulador_multicore_ieee.tex)).
 
 ### Authors
 
